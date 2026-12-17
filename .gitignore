@@ -1,0 +1,18 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+backend/.env*
+
+# Generated bulk test images & reports (stored in Supabase Storage, not Git)
+backend/seed-images-bulk/
+backend/raw-photos-cache/
+backend/reports/
+
+# Node / OS artifacts
+node_modules/
+.DS_Store
+Thumbs.db
+backend/raw-photos-cache/
+backend/raw-photos-cache/
+frontend/.git-backup/
