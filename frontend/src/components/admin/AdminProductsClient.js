@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import SafeImage from "@/components/ui/SafeImage";
 import { adminFetch, getFreshAccessToken } from "@/lib/adminFetch";
-import { REFERENCE_EXTRACTED_PRODUCTS } from "@/data/referenceCatalogue";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   FALLBACK_IMAGE_DATA_URI,
@@ -56,20 +55,18 @@ const EMPTY_FORM = {
   images: [],
 };
 
-const emptySubscribe = () => () => {};
-
 export default function AdminProductsClient({
   initialProducts = [],
   categories = [],
+  initialMissingReferenceCount = 0,
 }) {
   const router = useRouter();
-  const hydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
   const [products, setProducts] = useState(initialProducts);
+  const [missingReferenceCount, setMissingReferenceCount] = useState(
+    initialMissingReferenceCount
+  );
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
@@ -94,13 +91,8 @@ export default function AdminProductsClient({
     [categories]
   );
 
-  const missingReferenceCount = useMemo(() => {
-    const existingSlugs = new Set(products.map((p) => p.slug));
-    return REFERENCE_EXTRACTED_PRODUCTS.filter((r) => !existingSlugs.has(r.slug))
-      .length;
-  }, [products]);
-
   const handleImportReferenceCatalogue = async () => {
+    if (importingRef) return;
     setImportingRef(true);
     setMigrationNotice(null);
     setBanner("");
@@ -128,6 +120,7 @@ export default function AdminProductsClient({
           setProducts(refreshedData.products);
         }
       }
+      setMissingReferenceCount(0);
 
       const needImgNote =
         r.productsNeedingImage > 0
@@ -166,6 +159,7 @@ export default function AdminProductsClient({
   }, [products, categories]);
 
   const handleMigrateSampleImages = async () => {
+    if (migrating) return;
     setMigrating(true);
     setMigrationNotice(null);
     setBanner("");
@@ -217,7 +211,7 @@ export default function AdminProductsClient({
   };
 
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return products.filter((p) => {
       const catId = p.category_id || p.categories?.id || "";
       const matchCat = categoryFilter === "all" || catId === categoryFilter;
@@ -231,7 +225,7 @@ export default function AdminProductsClient({
         (p.categories?.name || "").toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
-  }, [products, search, categoryFilter]);
+  }, [products, deferredSearch, categoryFilter]);
 
   const adminPageSize = 25;
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / adminPageSize));
@@ -295,7 +289,7 @@ export default function AdminProductsClient({
 
   const uploadFilesToStorage = async (fileList, replaceIndex = null) => {
     const files = Array.from(fileList || []);
-    if (files.length === 0) return;
+    if (files.length === 0 || uploading) return;
 
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
@@ -308,32 +302,33 @@ export default function AdminProductsClient({
 
     try {
       await getFreshAccessToken();
-      const uploadedUrls = [];
-      for (const file of files) {
-        validateImageFile(file);
-        const webpFile = await compressImageToWebP(file);
-        const filePath = `products/${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2, 8)}.webp`;
+      const uploadedUrls = await Promise.all(
+        files.map(async (file) => {
+          validateImageFile(file);
+          const webpFile = await compressImageToWebP(file);
+          const filePath = `products/${Date.now()}-${Math.random()
+            .toString(36)
+            .slice(2, 8)}.webp`;
 
-        const { error: uploadError } = await supabase.storage
-          .from(PRODUCT_IMAGES_BUCKET)
-          .upload(filePath, webpFile, {
-            contentType: "image/webp",
-            cacheControl: "31536000",
-            upsert: false,
-          });
+          const { error: uploadError } = await supabase.storage
+            .from(PRODUCT_IMAGES_BUCKET)
+            .upload(filePath, webpFile, {
+              contentType: "image/webp",
+              cacheControl: "31536000",
+              upsert: false,
+            });
 
-        if (uploadError) {
-          throw new Error(uploadError.message);
-        }
+          if (uploadError) {
+            throw new Error(uploadError.message);
+          }
 
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(filePath);
+          const {
+            data: { publicUrl },
+          } = supabase.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(filePath);
 
-        uploadedUrls.push(publicUrl);
-      }
+          return publicUrl;
+        })
+      );
 
       setNewlyUploadedUrls((prev) => [...prev, ...uploadedUrls]);
 
@@ -375,6 +370,7 @@ export default function AdminProductsClient({
 
   const handleSaveProduct = async (e) => {
     e.preventDefault();
+    if (saving || uploading) return;
     setErrorMsg("");
 
     if (form.name.trim().length < 2) {
@@ -413,7 +409,6 @@ export default function AdminProductsClient({
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || "Failed to save product.");
-        setSaving(false);
         return;
       }
 
@@ -429,7 +424,6 @@ export default function AdminProductsClient({
 
       setNewlyUploadedUrls([]);
       setModalOpen(false);
-      router.refresh();
     } catch {
       setErrorMsg("Network error while saving product.");
     } finally {
@@ -438,6 +432,7 @@ export default function AdminProductsClient({
   };
 
   const handleDeleteProduct = async (product) => {
+    if (deletingId) return;
     setDeletingId(product.id);
     try {
       const res = await adminFetch(`/api/admin/products/${product.id}`, {
@@ -445,19 +440,23 @@ export default function AdminProductsClient({
       });
       const data = await res.json();
       if (!res.ok) {
+        setConfirmDelete(null);
         setBanner(`Error: ${data.error || "Could not delete product."}`);
         return;
       }
       setProducts((prev) => prev.filter((p) => p.id !== product.id));
       setBanner(`Deleted "${product.name}" and cleaned up its storage images.`);
       setConfirmDelete(null);
-      router.refresh();
+    } catch {
+      setConfirmDelete(null);
+      setBanner("Error: Network error while deleting product.");
     } finally {
       setDeletingId(null);
     }
   };
 
   const handleToggleProductActive = async (product) => {
+    if (togglingId === product.id) return;
     setTogglingId(product.id);
     try {
       const res = await adminFetch(`/api/admin/products/${product.id}`, {
@@ -476,19 +475,12 @@ export default function AdminProductsClient({
       setBanner(
         `${data.product.is_active ? "Enabled" : "Disabled"} "${data.product.name}".`
       );
-      router.refresh();
+    } catch {
+      setBanner("Error: Network error while updating status.");
     } finally {
       setTogglingId(null);
     }
   };
-
-  if (!hydrated) {
-    return (
-      <div className="rounded-2xl bg-white p-10 text-center text-sm text-navy/60 border border-navy/10">
-        Loading products manager...
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6 max-w-6xl">

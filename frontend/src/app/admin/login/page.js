@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,16 +14,9 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useSiteSettings } from "@/context/SiteSettingsContext";
 
-const emptySubscribe = () => () => {};
-
 export default function AdminLoginPage() {
   const router = useRouter();
   const { settings } = useSiteSettings();
-  const hydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,6 +24,7 @@ export default function AdminLoginPage() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setErrorMsg("");
 
     const supabase = createSupabaseBrowserClient();
@@ -105,12 +99,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          {!hydrated ? (
-            <div className="py-10 text-center text-sm text-navy/60">
-              Loading sign-in form...
-            </div>
-          ) : (
-            <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label
                   htmlFor="admin-email"
@@ -170,7 +159,6 @@ export default function AdminLoginPage() {
                 )}
               </button>
             </form>
-          )}
 
           <div className="pt-3 border-t border-navy/10 text-center">
             <Link

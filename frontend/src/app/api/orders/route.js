@@ -53,8 +53,11 @@ export async function POST(request) {
       );
     }
 
-    // Resolve each item against Supabase products by UUID or slug so stale localStorage IDs work seamlessly
-    const normalizedItems = [];
+    // Resolve all items in parallel batch queries (instead of sequential N+1 lookups)
+    const uuidSet = new Set();
+    const slugSet = new Set();
+    const validatedEntries = [];
+
     for (const entry of rawItems) {
       const qty = Math.floor(Number(entry?.quantity) || 0);
       if (qty <= 0 || qty > 1000) {
@@ -66,28 +69,60 @@ export async function POST(request) {
 
       const candidateId = String(entry?.id || "").trim();
       const candidateSlug = String(entry?.slug || "").trim();
+      const isUuid = UUID_REGEX.test(candidateId);
 
-      let productRow = null;
-      if (UUID_REGEX.test(candidateId)) {
-        const { data } = await supabase
-          .from("products")
-          .select("id, name, stock_status")
-          .eq("id", candidateId)
-          .maybeSingle();
-        productRow = data;
+      if (isUuid) {
+        uuidSet.add(candidateId);
       } else if (candidateSlug) {
-        const { data } = await supabase
-          .from("products")
-          .select("id, name, stock_status")
-          .eq("slug", candidateSlug)
-          .maybeSingle();
-        productRow = data;
+        slugSet.add(candidateSlug);
       }
+
+      validatedEntries.push({
+        qty,
+        candidateId,
+        candidateSlug,
+        isUuid,
+        name: entry?.name || "Unknown",
+      });
+    }
+
+    const [byIdRes, bySlugRes] = await Promise.all([
+      uuidSet.size > 0
+        ? supabase
+            .from("products")
+            .select("id, slug, name, stock_status")
+            .in("id", Array.from(uuidSet))
+        : Promise.resolve({ data: [] }),
+      slugSet.size > 0
+        ? supabase
+            .from("products")
+            .select("id, slug, name, stock_status")
+            .in("slug", Array.from(slugSet))
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const productById = new Map();
+    for (const row of byIdRes.data || []) {
+      productById.set(row.id, row);
+    }
+    const productBySlug = new Map();
+    for (const row of bySlugRes.data || []) {
+      if (row.slug) productBySlug.set(row.slug, row);
+    }
+
+    const normalizedItems = [];
+    const normalizedById = new Map();
+    for (const entry of validatedEntries) {
+      const productRow = entry.isUuid
+        ? productById.get(entry.candidateId) || null
+        : entry.candidateSlug
+        ? productBySlug.get(entry.candidateSlug) || null
+        : null;
 
       if (!productRow) {
         return NextResponse.json(
           {
-            error: `Product "${entry?.name || "Unknown"}" is no longer available in the database.`,
+            error: `Product "${entry.name}" is no longer available in the database.`,
           },
           { status: 400 }
         );
@@ -100,16 +135,16 @@ export async function POST(request) {
         );
       }
 
-      const existing = normalizedItems.find(
-        (i) => i.product_id === productRow.id
-      );
+      const existing = normalizedById.get(productRow.id);
       if (existing) {
-        existing.quantity += qty;
+        existing.quantity += entry.qty;
       } else {
-        normalizedItems.push({
+        const item = {
           product_id: productRow.id,
-          quantity: qty,
-        });
+          quantity: entry.qty,
+        };
+        normalizedById.set(productRow.id, item);
+        normalizedItems.push(item);
       }
     }
 

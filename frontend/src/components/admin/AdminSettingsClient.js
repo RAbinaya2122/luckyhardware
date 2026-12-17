@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Store,
@@ -29,15 +29,8 @@ import {
   validateImageFile,
 } from "@/lib/storageHelpers";
 
-const emptySubscribe = () => () => {};
-
 export default function AdminSettingsClient({ initialSettings }) {
   const router = useRouter();
-  const hydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
 
   const [form, setForm] = useState({
     shop_name: initialSettings?.shop_name || "Lucky Hardwares",
@@ -73,7 +66,7 @@ export default function AdminSettingsClient({ initialSettings }) {
   };
 
   const handleLogoUpload = async (file) => {
-    if (!file) return;
+    if (!file || uploadingLogo) return;
     setErrorMsg("");
     setSuccessMsg("");
 
@@ -140,6 +133,7 @@ export default function AdminSettingsClient({ initialSettings }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving || uploadingLogo) return;
     setErrorMsg("");
     setSuccessMsg("");
     setSaving(true);
@@ -186,14 +180,6 @@ export default function AdminSettingsClient({ initialSettings }) {
       setSaving(false);
     }
   };
-
-  if (!hydrated) {
-    return (
-      <div className="rounded-2xl bg-white p-10 text-center text-sm text-navy/60 border border-navy/10">
-        Loading shop settings...
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6 max-w-4xl">

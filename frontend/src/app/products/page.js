@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { getCategories, getProducts } from "@/lib/catalogService";
 import ProductCatalogueClient from "@/components/products/ProductCatalogueClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata = {
   title: "Product Catalogue | Lucky Hardwares",
@@ -13,7 +13,7 @@ export const metadata = {
 export default async function ProductsPage() {
   const [{ categories }, { products }] = await Promise.all([
     getCategories(),
-    getProducts(),
+    getProducts({ summary: true }),
   ]);
 
   return (

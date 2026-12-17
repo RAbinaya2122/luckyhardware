@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ShoppingCart,
@@ -15,7 +15,7 @@ import SafeImage from "@/components/ui/SafeImage";
 import { FALLBACK_IMAGE_DATA_URI } from "@/lib/storageHelpers";
 import { formatPrice } from "@/lib/formatters";
 import { formatTelHref } from "@/lib/siteSettingsHelpers";
-import { useCart } from "@/context/CartContext";
+import { useCartActions } from "@/context/CartContext";
 import { useSiteSettings } from "@/context/SiteSettingsContext";
 import ProductCard from "./ProductCard";
 
@@ -35,7 +35,7 @@ const STOCK_LABELS = {
 };
 
 export default function ProductDetailClient({ product, relatedProducts = [] }) {
-  const { addToCart } = useCart();
+  const { addToCart } = useCartActions();
   const { settings } = useSiteSettings();
   const phoneHref = formatTelHref(settings.primary_mobile);
   const images =
@@ -46,6 +46,13 @@ export default function ProductDetailClient({ product, relatedProducts = [] }) {
   const [activeImg, setActiveImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const stockInfo = STOCK_LABELS[product.stock_status] || STOCK_LABELS.in_stock;
   const isOutOfStock = product.stock_status === "out_of_stock";
@@ -54,7 +61,11 @@ export default function ProductDetailClient({ product, relatedProducts = [] }) {
     if (isOutOfStock) return;
     addToCart(product, qty);
     setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setAdded(false);
+      timerRef.current = null;
+    }, 1500);
   };
 
   return (

@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ShoppingCart, Check, Eye } from "lucide-react";
 import SafeImage from "@/components/ui/SafeImage";
 import { FALLBACK_IMAGE_DATA_URI } from "@/lib/storageHelpers";
 import { formatPrice } from "@/lib/formatters";
-import { useCart } from "@/context/CartContext";
+import { useCartActions } from "@/context/CartContext";
 
 const STOCK_BADGE = {
   in_stock: {
@@ -23,9 +23,16 @@ const STOCK_BADGE = {
   },
 };
 
-export default function ProductCard({ product }) {
-  const { addToCart } = useCart();
+function ProductCard({ product }) {
+  const { addToCart } = useCartActions();
   const [justAdded, setJustAdded] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const badge = STOCK_BADGE[product.stock_status] || STOCK_BADGE.in_stock;
   const isOutOfStock = product.stock_status === "out_of_stock";
@@ -35,7 +42,11 @@ export default function ProductCard({ product }) {
     if (isOutOfStock) return;
     addToCart(product, 1);
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1200);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setJustAdded(false);
+      timerRef.current = null;
+    }, 1200);
   };
 
   return (
@@ -145,3 +156,5 @@ export default function ProductCard({ product }) {
     </article>
   );
 }
+
+export default memo(ProductCard);

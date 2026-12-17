@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/siteSettingsHelpers";
 
 const SiteSettingsContext = createContext({
@@ -8,9 +8,12 @@ const SiteSettingsContext = createContext({
 });
 
 export function SiteSettingsProvider({ initialSettings, children }) {
-  const value = {
-    settings: initialSettings || DEFAULT_SITE_SETTINGS,
-  };
+  const value = useMemo(
+    () => ({
+      settings: initialSettings || DEFAULT_SITE_SETTINGS,
+    }),
+    [initialSettings]
+  );
 
   return (
     <SiteSettingsContext.Provider value={value}>

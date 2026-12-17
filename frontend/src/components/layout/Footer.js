@@ -10,7 +10,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { NAV_LINKS } from "@/lib/constants";
-import { SAMPLE_CATEGORIES } from "@/data/catalog";
 import {
   formatTelHref,
   formatWhatsAppHref,
@@ -21,12 +20,12 @@ import { useSiteSettings } from "@/context/SiteSettingsContext";
 import SafeImage from "@/components/ui/SafeImage";
 import { FacebookIcon, InstagramIcon } from "@/components/ui/SocialIcons";
 
-export default function Footer({ categories = SAMPLE_CATEGORIES }) {
+export default function Footer({ categories = [] }) {
   const { settings } = useSiteSettings();
   const displayCategories =
     categories && categories.length > 0
       ? categories.filter((c) => !c.parent_id)
-      : SAMPLE_CATEGORIES;
+      : [];
 
   const phoneHref = formatTelHref(settings.primary_mobile);
   const whatsappHref = formatWhatsAppHref(settings.whatsapp_number);

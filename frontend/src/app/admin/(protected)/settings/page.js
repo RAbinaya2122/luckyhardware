@@ -1,5 +1,4 @@
 import { requireAdmin } from "@/lib/adminAuth";
-import AdminShell from "@/components/admin/AdminShell";
 import AdminSettingsClient from "@/components/admin/AdminSettingsClient";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -9,7 +8,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
-  const { supabase, profile } = await requireAdmin();
+  const { supabase } = await requireAdmin();
 
   const { data } = await supabase
     .from("site_settings")
@@ -23,9 +22,5 @@ export default async function AdminSettingsPage() {
     ? normalizeSiteSettings(data)
     : DEFAULT_SITE_SETTINGS;
 
-  return (
-    <AdminShell adminProfile={profile}>
-      <AdminSettingsClient initialSettings={initialSettings} />
-    </AdminShell>
-  );
+  return <AdminSettingsClient initialSettings={initialSettings} />;
 }

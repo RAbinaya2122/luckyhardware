@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -40,8 +40,13 @@ export default function CartCheckoutClient() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
+  useEffect(() => {
+    router.prefetch("/order-success");
+  }, [router]);
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg("");
 
     const cleanName = customerName.trim();
@@ -112,8 +117,18 @@ export default function CartCheckoutClient() {
 
   if (!hydrated) {
     return (
-      <div className="rounded-2xl bg-white p-10 text-center text-sm text-navy/60 border border-navy/10">
-        Loading your cart...
+      <div className="space-y-8 animate-pulse">
+        <div className="space-y-2">
+          <div className="h-3 w-36 rounded bg-orange/35" />
+          <div className="h-8 w-56 rounded-lg bg-navy/10" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="h-28 rounded-2xl bg-white border border-navy/10" />
+            <div className="h-28 rounded-2xl bg-white border border-navy/10" />
+          </div>
+          <div className="lg:col-span-5 h-96 rounded-3xl bg-white border border-navy/10" />
+        </div>
       </div>
     );
   }

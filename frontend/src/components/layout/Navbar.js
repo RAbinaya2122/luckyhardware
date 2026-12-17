@@ -44,6 +44,7 @@ export default function Navbar() {
   const searchInputRef = useRef(null);
   const desktopMenuRef = useRef(null);
   const hamburgerBtnRef = useRef(null);
+  const searchCacheRef = useRef(new Map());
 
   const isMenuItemActive = (href) => {
     if (href === "/") {
@@ -103,21 +104,34 @@ export default function Navbar() {
       return () => clearTimeout(id);
     }
 
+    const cacheKey = q.toLowerCase();
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      const id = setTimeout(() => setSuggestions(cached), 0);
+      return () => clearTimeout(id);
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/products?q=${encodeURIComponent(q)}`,
+          `/api/products?q=${encodeURIComponent(q)}&limit=5`,
           { signal: controller.signal }
         );
         if (res.ok) {
           const data = await res.json();
-          setSuggestions((data.products || []).slice(0, 5));
+          const items = (data.products || []).slice(0, 5);
+          if (searchCacheRef.current.size > 40) {
+            const firstKey = searchCacheRef.current.keys().next().value;
+            if (firstKey !== undefined) searchCacheRef.current.delete(firstKey);
+          }
+          searchCacheRef.current.set(cacheKey, items);
+          setSuggestions(items);
         }
       } catch {
         // Ignore aborted requests
       }
-    }, 180);
+    }, 200);
 
     return () => {
       clearTimeout(timer);

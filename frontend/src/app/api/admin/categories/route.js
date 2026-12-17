@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVerifiedAdmin } from "@/lib/adminAuth";
+import { invalidateCategoryCache } from "@/lib/cacheInvalidation";
 import { slugify } from "@/lib/formatters";
 
 export async function GET(request) {
@@ -80,6 +81,8 @@ export async function POST(request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+
+    invalidateCategoryCache();
 
     return NextResponse.json({ category: inserted }, { status: 201 });
   } catch {

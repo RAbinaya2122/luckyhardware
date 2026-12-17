@@ -15,3 +15,14 @@ export function slugify(text) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)+/g, "");
 }
+
+export function formatDateTime(value) {
+  if (!value) return "";
+  try {
+    return new Date(value).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+    });
+  } catch {
+    return "";
+  }
+}

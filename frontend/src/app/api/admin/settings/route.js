@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getVerifiedAdmin } from "@/lib/adminAuth";
+import { invalidateSettingsCache } from "@/lib/cacheInvalidation";
 import {
   DEFAULT_SITE_SETTINGS,
   isSafeHttpUrl,
@@ -140,8 +141,16 @@ export async function PATCH(request) {
 
     const oldLogo = existing?.shop_logo_url;
     if (oldLogo && oldLogo !== shopLogoUrl) {
-      await cleanupUnusedStorageImages(admin.supabase, [oldLogo]);
+      after(async () => {
+        try {
+          await cleanupUnusedStorageImages(admin.supabase, [oldLogo]);
+        } catch {
+          // Best-effort storage cleanup
+        }
+      });
     }
+
+    invalidateSettingsCache();
 
     return NextResponse.json({ settings: normalizeSiteSettings(saved) });
   } catch {

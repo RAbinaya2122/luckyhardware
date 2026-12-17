@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   Search,
   Phone,
@@ -13,7 +12,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { adminFetch } from "@/lib/adminFetch";
-import { formatPrice } from "@/lib/formatters";
+import { formatDateTime, formatPrice } from "@/lib/formatters";
 
 const ORDER_STATUSES = ["Pending", "Confirmed", "Completed", "Cancelled"];
 
@@ -24,18 +23,11 @@ const STATUS_BADGE = {
   Cancelled: "bg-red-100 text-red-700 border-red-200",
 };
 
-const emptySubscribe = () => () => {};
-
 export default function AdminOrdersClient({ initialOrders = [] }) {
-  const router = useRouter();
-  const hydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
   const [orders, setOrders] = useState(initialOrders);
   const [statusFilter, setStatusFilter] = useState("All");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [expandedId, setExpandedId] = useState(initialOrders[0]?.id || null);
   const [updatingId, setUpdatingId] = useState(null);
   const [notice, setNotice] = useState("");
@@ -49,7 +41,7 @@ export default function AdminOrdersClient({ initialOrders = [] }) {
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return orders.filter((o) => {
       const matchStatus = statusFilter === "All" || o.status === statusFilter;
       const matchSearch =
@@ -60,9 +52,10 @@ export default function AdminOrdersClient({ initialOrders = [] }) {
         o.delivery_address.toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
-  }, [orders, statusFilter, search]);
+  }, [orders, statusFilter, deferredSearch]);
 
   const handleStatusChange = async (orderId, nextStatus) => {
+    if (updatingId === orderId) return;
     setUpdatingId(orderId);
     setNotice("");
     try {
@@ -81,19 +74,12 @@ export default function AdminOrdersClient({ initialOrders = [] }) {
         prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
       );
       setNotice(`Order status updated to "${nextStatus}".`);
-      router.refresh();
+    } catch {
+      setNotice("Error: Network error while updating status.");
     } finally {
       setUpdatingId(null);
     }
   };
-
-  if (!hydrated) {
-    return (
-      <div className="rounded-2xl bg-white p-10 text-center text-sm text-navy/60 border border-navy/10">
-        Loading orders manager...
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -180,7 +166,7 @@ export default function AdminOrdersClient({ initialOrders = [] }) {
                         {order.status}
                       </span>
                       <span className="text-xs text-navy/55">
-                        {new Date(order.created_at).toLocaleString("en-IN")}
+                        {formatDateTime(order.created_at)}
                       </span>
                     </div>
 

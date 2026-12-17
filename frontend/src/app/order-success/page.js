@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, CheckCircle2, Phone } from "lucide-react";
-import { formatPrice } from "@/lib/formatters";
+import { formatDateTime, formatPrice } from "@/lib/formatters";
 import { formatTelHref } from "@/lib/siteSettingsHelpers";
 import { useSiteSettings } from "@/context/SiteSettingsContext";
 
@@ -94,7 +94,7 @@ function OrderSuccessContent() {
             <div>
               <span className="text-xs text-navy/60 block">Order Date</span>
               <span className="font-medium text-navy">
-                {new Date(orderSummary.createdAt).toLocaleString("en-IN")}
+                {formatDateTime(orderSummary.createdAt)}
               </span>
             </div>
           )}

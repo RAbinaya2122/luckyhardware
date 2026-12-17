@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import {
   Plus,
   Pencil,
@@ -48,16 +47,7 @@ const EMPTY_FORM = {
   is_active: true,
 };
 
-const emptySubscribe = () => () => {};
-
 export default function AdminCategoriesClient({ initialCategories = [] }) {
-  const router = useRouter();
-  const hydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
-
   const [categories, setCategories] = useState(initialCategories);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -145,7 +135,7 @@ export default function AdminCategoriesClient({ initialCategories = [] }) {
   };
 
   const handleImageUpload = async (file) => {
-    if (!file) return;
+    if (!file || uploading) return;
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
       setErrorMsg("Supabase client is not configured.");
@@ -189,6 +179,7 @@ export default function AdminCategoriesClient({ initialCategories = [] }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving || uploading) return;
     setErrorMsg("");
 
     if (form.name.trim().length < 2) {
@@ -235,7 +226,6 @@ export default function AdminCategoriesClient({ initialCategories = [] }) {
 
       setUnsavedImgUrls([]);
       setModalOpen(false);
-      router.refresh();
     } catch {
       setErrorMsg("Network error while saving category.");
     } finally {
@@ -244,6 +234,7 @@ export default function AdminCategoriesClient({ initialCategories = [] }) {
   };
 
   const handleToggleActive = async (cat) => {
+    if (togglingId === cat.id) return;
     setTogglingId(cat.id);
     try {
       const res = await adminFetch(`/api/admin/categories/${cat.id}`, {
@@ -262,13 +253,15 @@ export default function AdminCategoriesClient({ initialCategories = [] }) {
       setBanner(
         `${data.category.is_active ? "Enabled" : "Disabled"} "${data.category.name}".`
       );
-      router.refresh();
+    } catch {
+      setBanner("Error: Network error while updating status.");
     } finally {
       setTogglingId(null);
     }
   };
 
   const handleDelete = async (cat) => {
+    if (deletingId) return;
     setDeletingId(cat.id);
     try {
       const res = await adminFetch(`/api/admin/categories/${cat.id}`, {
@@ -276,25 +269,20 @@ export default function AdminCategoriesClient({ initialCategories = [] }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        setConfirmDelete(null);
         setBanner(`Error: ${data.error || "Could not delete category."}`);
         return;
       }
       setCategories((prev) => prev.filter((c) => c.id !== cat.id));
       setConfirmDelete(null);
       setBanner(`Deleted "${cat.name}".`);
-      router.refresh();
+    } catch {
+      setConfirmDelete(null);
+      setBanner("Error: Network error while deleting category.");
     } finally {
       setDeletingId(null);
     }
   };
-
-  if (!hydrated) {
-    return (
-      <div className="rounded-2xl bg-white p-10 text-center text-sm text-navy/60 border border-navy/10">
-        Loading categories manager...
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6 max-w-6xl">

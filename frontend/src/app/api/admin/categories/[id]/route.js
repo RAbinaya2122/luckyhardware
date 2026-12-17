@@ -1,6 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getVerifiedAdmin } from "@/lib/adminAuth";
+import { invalidateCategoryCache } from "@/lib/cacheInvalidation";
 import { cleanupUnusedStorageImages } from "@/lib/storageServerCleanup";
+
+const CATEGORY_SELECT =
+  "id, name, slug, description, icon, image_url, display_order, parent_id, is_active, created_at";
 
 export async function PATCH(request, { params }) {
   const admin = await getVerifiedAdmin(request);
@@ -12,86 +16,101 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
     const body = await request.json();
 
-    const { data: existing, error: fetchError } = await admin.supabase
-      .from("categories")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
+    const updates = {};
 
-    if (fetchError || !existing) {
-      return NextResponse.json(
-        { error: "Category not found." },
-        { status: 404 }
-      );
+    if (body?.name !== undefined) {
+      const name = String(body.name).trim();
+      if (name.length < 2) {
+        return NextResponse.json(
+          { error: "Category name must be at least 2 characters." },
+          { status: 400 }
+        );
+      }
+      updates.name = name;
     }
 
-    const name =
-      body?.name !== undefined ? String(body.name).trim() : existing.name;
-    const description =
-      body?.description !== undefined
-        ? String(body.description).trim()
-        : existing.description || "";
-    const icon =
-      body?.icon !== undefined
-        ? String(body.icon).trim() || "Package"
-        : existing.icon || "Package";
-    const imageUrl =
-      body?.image_url !== undefined
-        ? String(body.image_url).trim()
-        : existing.image_url || "";
-    const displayOrder =
-      body?.display_order !== undefined
-        ? Math.max(0, Math.floor(Number(body.display_order) || 0))
-        : existing.display_order ?? 0;
-    const parentId =
-      body?.parent_id !== undefined
-        ? body.parent_id
-          ? String(body.parent_id).trim()
-          : null
-        : existing.parent_id ?? null;
-    const isActive =
-      body?.is_active !== undefined
-        ? Boolean(body.is_active)
-        : existing.is_active !== false;
-
-    if (name.length < 2) {
-      return NextResponse.json(
-        { error: "Category name must be at least 2 characters." },
-        { status: 400 }
+    if (body?.description !== undefined) {
+      updates.description = String(body.description).trim();
+    }
+    if (body?.icon !== undefined) {
+      updates.icon = String(body.icon).trim() || "Package";
+    }
+    if (body?.display_order !== undefined) {
+      updates.display_order = Math.max(
+        0,
+        Math.floor(Number(body.display_order) || 0)
       );
     }
+    if (body?.parent_id !== undefined) {
+      const parentId = body.parent_id ? String(body.parent_id).trim() : null;
+      if (parentId && parentId === id) {
+        return NextResponse.json(
+          { error: "A category cannot be its own parent." },
+          { status: 400 }
+        );
+      }
+      updates.parent_id = parentId;
+    }
+    if (body?.is_active !== undefined) {
+      updates.is_active = Boolean(body.is_active);
+    }
 
-    if (parentId && parentId === id) {
+    const hasImageUpdate = body?.image_url !== undefined;
+    let oldImageUrl = null;
+    if (hasImageUpdate) {
+      const { data: existing, error: fetchError } = await admin.supabase
+        .from("categories")
+        .select("id, image_url")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (fetchError || !existing) {
+        return NextResponse.json(
+          { error: "Category not found." },
+          { status: 404 }
+        );
+      }
+
+      oldImageUrl = existing.image_url || "";
+      updates.image_url = String(body.image_url).trim();
+    }
+
+    if (Object.keys(updates).length === 0) {
       return NextResponse.json(
-        { error: "A category cannot be its own parent." },
+        { error: "No valid fields provided for update." },
         { status: 400 }
       );
     }
 
     const { data: updated, error } = await admin.supabase
       .from("categories")
-      .update({
-        name,
-        description,
-        icon,
-        image_url: imageUrl,
-        display_order: displayOrder,
-        parent_id: parentId,
-        is_active: isActive,
-      })
+      .update(updates)
       .eq("id", id)
-      .select(
-        "id, name, slug, description, icon, image_url, display_order, parent_id, is_active, created_at"
-      )
-      .single();
+      .select(CATEGORY_SELECT)
+      .maybeSingle();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    if (existing.image_url && existing.image_url !== imageUrl) {
-      await cleanupUnusedStorageImages(admin.supabase, [existing.image_url]);
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Category not found." },
+        { status: 404 }
+      );
     }
+
+    if (hasImageUpdate && oldImageUrl && oldImageUrl !== updates.image_url) {
+      after(async () => {
+        try {
+          await cleanupUnusedStorageImages(admin.supabase, [oldImageUrl]);
+        } catch {
+          // Best-effort storage cleanup
+        }
+      });
+    }
+
+    invalidateCategoryCache();
 
     return NextResponse.json({ category: updated });
   } catch {
@@ -134,8 +153,16 @@ export async function DELETE(request, { params }) {
     }
 
     if (existing.image_url) {
-      await cleanupUnusedStorageImages(admin.supabase, [existing.image_url]);
+      after(async () => {
+        try {
+          await cleanupUnusedStorageImages(admin.supabase, [existing.image_url]);
+        } catch {
+          // Best-effort storage cleanup
+        }
+      });
     }
+
+    invalidateCategoryCache();
 
     return NextResponse.json({ deleted: true, id });
   } catch {

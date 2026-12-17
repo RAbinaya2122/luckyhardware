@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVerifiedAdmin } from "@/lib/adminAuth";
+import { invalidateProductCache } from "@/lib/cacheInvalidation";
 import { slugify } from "@/lib/formatters";
 
 const VALID_STOCK = new Set(["in_stock", "low_stock", "out_of_stock"]);
@@ -117,6 +118,8 @@ export async function POST(request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+
+    invalidateProductCache(inserted?.slug);
 
     return NextResponse.json({ product: inserted }, { status: 201 });
   } catch {

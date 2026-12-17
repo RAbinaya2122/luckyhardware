@@ -1,65 +1,129 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X, PackageOpen } from "lucide-react";
-import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from "@/data/catalog";
 import ProductCard from "./ProductCard";
 
 const PAGE_SIZE = 48;
 
+function buildProductsUrl(nextQuery, nextCategory, nextSub) {
+  const params = new URLSearchParams();
+  if (nextQuery && nextQuery.trim()) {
+    params.set("q", nextQuery.trim());
+  }
+  if (nextCategory && nextCategory !== "all") {
+    params.set("category", nextCategory);
+  }
+  if (nextSub && nextSub !== "all") {
+    params.set("sub", nextSub);
+  }
+  const qs = params.toString();
+  return qs ? `/products?${qs}` : "/products";
+}
+
 export default function ProductCatalogueClient({
-  initialProducts = SAMPLE_PRODUCTS,
-  categories = SAMPLE_CATEGORIES,
+  initialProducts = [],
+  categories = [],
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
-  const query = searchParams.get("q") || "";
-  const selectedCategory = searchParams.get("category") || "all";
-  const selectedSubcategory = searchParams.get("sub") || "all";
+  const urlQuery = searchParams.get("q") || "";
+  const urlCategory = searchParams.get("category") || "all";
+  const urlSubcategory = searchParams.get("sub") || "all";
+
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
+  const [selectedCategory, setSelectedCategory] = useState(urlCategory);
+  const [selectedSubcategory, setSelectedSubcategory] = useState(urlSubcategory);
   const [sortBy, setSortBy] = useState("featured");
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
+
+  const lastPushedUrlRef = useRef(
+    buildProductsUrl(urlQuery, urlCategory, urlSubcategory)
+  );
+  const searchDebounceRef = useRef(null);
+
+  // Sync state when navigated externally (e.g. Navbar search or Footer category link)
+  useEffect(() => {
+    const currentUrl = buildProductsUrl(urlQuery, urlCategory, urlSubcategory);
+    if (currentUrl !== lastPushedUrlRef.current) {
+      lastPushedUrlRef.current = currentUrl;
+      setSearchInput(urlQuery);
+      setDebouncedQuery(urlQuery);
+      setSelectedCategory(urlCategory);
+      setSelectedSubcategory(urlSubcategory);
+      setPage(1);
+    }
+  }, [urlQuery, urlCategory, urlSubcategory]);
+
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    };
+  }, []);
+
+  const syncBrowserUrl = (nextQuery, nextCategory, nextSub) => {
+    const nextUrl = buildProductsUrl(nextQuery, nextCategory, nextSub);
+    lastPushedUrlRef.current = nextUrl;
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  };
 
   const mainCategories = useMemo(
     () => categories.filter((c) => !c.parent_id),
     [categories]
   );
 
-  const updateUrl = (nextQuery, nextCategory, nextSub = "all") => {
-    setPage(1);
-    const params = new URLSearchParams();
-    if (nextQuery && nextQuery.trim()) {
-      params.set("q", nextQuery.trim());
-    }
-    if (nextCategory && nextCategory !== "all") {
-      params.set("category", nextCategory);
-    }
-    if (nextSub && nextSub !== "all") {
-      params.set("sub", nextSub);
-    }
-    const qs = params.toString();
-    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
-  };
-
   const handleCategoryChange = (slug) => {
-    updateUrl(query, slug, "all");
+    setSelectedCategory(slug);
+    setSelectedSubcategory("all");
+    setPage(1);
+    syncBrowserUrl(searchInput, slug, "all");
   };
 
   const handleSubcategoryChange = (sub) => {
-    updateUrl(query, selectedCategory, sub);
+    setSelectedSubcategory(sub);
+    setPage(1);
+    syncBrowserUrl(searchInput, selectedCategory, sub);
   };
 
   const handleQueryChange = (val) => {
-    updateUrl(val, selectedCategory, selectedSubcategory);
+    setSearchInput(val);
+    setPage(1);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (!val.trim()) {
+      setDebouncedQuery("");
+      syncBrowserUrl("", selectedCategory, selectedSubcategory);
+      return;
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      setDebouncedQuery(val);
+      syncBrowserUrl(val, selectedCategory, selectedSubcategory);
+    }, 150);
   };
 
   const resetFilters = () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setSearchInput("");
+    setDebouncedQuery("");
+    setSelectedCategory("all");
+    setSelectedSubcategory("all");
     setSortBy("featured");
     setPage(1);
-    router.replace("/products", { scroll: false });
+    syncBrowserUrl("", "all", "all");
   };
+
+  const deferredQuery = useDeferredValue(debouncedQuery);
+  const query = searchInput;
 
   // Collect available subcategories for the active category (or all if "all")
   const availableSubcategories = useMemo(() => {
@@ -85,7 +149,7 @@ export default function ProductCatalogueClient({
   }, [categories, mainCategories, initialProducts, selectedCategory]);
 
   const filteredProducts = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
 
     let list = initialProducts.filter((p) => {
       const matchesCategory =
@@ -119,7 +183,7 @@ export default function ProductCatalogueClient({
     }
 
     return list;
-  }, [initialProducts, query, selectedCategory, selectedSubcategory, sortBy]);
+  }, [initialProducts, deferredQuery, selectedCategory, selectedSubcategory, sortBy]);
 
   const activeCategoryName = useMemo(() => {
     if (selectedCategory === "all") return "All Products";

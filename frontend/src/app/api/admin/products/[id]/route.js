@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getVerifiedAdmin } from "@/lib/adminAuth";
+import { invalidateProductCache } from "@/lib/cacheInvalidation";
 import { cleanupUnusedStorageImages } from "@/lib/storageServerCleanup";
 
 const VALID_STOCK = new Set(["in_stock", "low_stock", "out_of_stock"]);
@@ -17,127 +18,136 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
     const body = await request.json();
 
-    const { data: existing, error: fetchError } = await admin.supabase
-      .from("products")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
+    const updates = {};
 
-    if (fetchError || !existing) {
-      return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    if (body?.name !== undefined) {
+      const name = String(body.name).trim();
+      if (name.length < 2) {
+        return NextResponse.json(
+          { error: "Product name must be at least 2 characters." },
+          { status: 400 }
+        );
+      }
+      updates.name = name;
     }
 
-    const name =
-      body?.name !== undefined ? String(body.name).trim() : existing.name;
-    const description =
-      body?.description !== undefined
-        ? String(body.description).trim()
-        : existing.description || "";
-    const categoryId =
-      body?.category_id !== undefined
-        ? body.category_id || null
-        : existing.category_id;
-    const subcategory =
-      body?.subcategory !== undefined
-        ? String(body.subcategory).trim()
-        : existing.subcategory || "";
-    const subcategoryId =
-      body?.subcategory_id !== undefined
-        ? body.subcategory_id || null
-        : existing.subcategory_id ?? null;
-    const brand =
-      body?.brand !== undefined
-        ? String(body.brand).trim()
-        : existing.brand || "";
-    const modelNumber =
-      body?.model_number !== undefined
-        ? String(body.model_number).trim()
-        : existing.model_number || "";
-    const variants =
-      body?.variants !== undefined
-        ? String(body.variants).trim()
-        : existing.variants || "";
-    const specifications =
-      body?.specifications &&
+    if (body?.description !== undefined) {
+      updates.description = String(body.description).trim();
+    }
+    if (body?.category_id !== undefined) {
+      updates.category_id = body.category_id || null;
+    }
+    if (body?.subcategory !== undefined) {
+      updates.subcategory = String(body.subcategory).trim();
+    }
+    if (body?.subcategory_id !== undefined) {
+      updates.subcategory_id = body.subcategory_id || null;
+    }
+    if (body?.brand !== undefined) {
+      updates.brand = String(body.brand).trim();
+    }
+    if (body?.model_number !== undefined) {
+      updates.model_number = String(body.model_number).trim();
+    }
+    if (body?.variants !== undefined) {
+      updates.variants = String(body.variants).trim();
+    }
+    if (
+      body?.specifications !== undefined &&
+      body.specifications &&
       typeof body.specifications === "object" &&
       !Array.isArray(body.specifications)
-        ? body.specifications
-        : existing.specifications || {};
-    const price =
-      body?.price !== undefined ? Number(body.price) : Number(existing.price);
-    const isSamplePrice =
-      body?.is_sample_price !== undefined
-        ? Boolean(body.is_sample_price)
-        : Boolean(existing.is_sample_price);
-    const isActive =
-      body?.is_active !== undefined
-        ? Boolean(body.is_active)
-        : existing.is_active !== false;
-    const stockStatus =
-      body?.stock_status !== undefined
-        ? VALID_STOCK.has(body.stock_status)
-          ? body.stock_status
-          : "in_stock"
-        : existing.stock_status || "in_stock";
-    const stockQuantity =
-      body?.stock_quantity !== undefined
-        ? Math.max(0, Math.floor(Number(body.stock_quantity) || 0))
-        : Number(existing.stock_quantity ?? 0);
-    const isFeatured =
-      body?.is_featured !== undefined
-        ? Boolean(body.is_featured)
-        : Boolean(existing.is_featured);
-    const images = Array.isArray(body?.images)
-      ? body.images.map((u) => String(u).trim()).filter(Boolean)
-      : existing.images || [];
-    const needsImage = images.length === 0;
-
-    if (name.length < 2) {
-      return NextResponse.json(
-        { error: "Product name must be at least 2 characters." },
-        { status: 400 }
+    ) {
+      updates.specifications = body.specifications;
+    }
+    if (body?.price !== undefined) {
+      const price = Number(body.price);
+      if (!Number.isFinite(price) || price < 0) {
+        return NextResponse.json(
+          { error: "Please enter a valid non-negative price." },
+          { status: 400 }
+        );
+      }
+      updates.price = price;
+    }
+    if (body?.is_sample_price !== undefined) {
+      updates.is_sample_price = Boolean(body.is_sample_price);
+    }
+    if (body?.is_active !== undefined) {
+      updates.is_active = Boolean(body.is_active);
+    }
+    if (body?.stock_status !== undefined) {
+      updates.stock_status = VALID_STOCK.has(body.stock_status)
+        ? body.stock_status
+        : "in_stock";
+    }
+    if (body?.stock_quantity !== undefined) {
+      updates.stock_quantity = Math.max(
+        0,
+        Math.floor(Number(body.stock_quantity) || 0)
       );
     }
+    if (body?.is_featured !== undefined) {
+      updates.is_featured = Boolean(body.is_featured);
+    }
 
-    if (!Number.isFinite(price) || price < 0) {
+    const hasImagesUpdate = Array.isArray(body?.images);
+    let oldImages = null;
+    if (hasImagesUpdate) {
+      const { data: existing, error: fetchError } = await admin.supabase
+        .from("products")
+        .select("id, images")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (fetchError || !existing) {
+        return NextResponse.json(
+          { error: "Product not found." },
+          { status: 404 }
+        );
+      }
+
+      oldImages = Array.isArray(existing.images) ? existing.images : [];
+      const images = body.images
+        .map((u) => String(u).trim())
+        .filter(Boolean);
+      updates.images = images;
+      updates.needs_image = images.length === 0;
+    }
+
+    if (Object.keys(updates).length === 0) {
       return NextResponse.json(
-        { error: "Please enter a valid non-negative price." },
+        { error: "No valid fields provided for update." },
         { status: 400 }
       );
     }
 
     const { data: updated, error } = await admin.supabase
       .from("products")
-      .update({
-        name,
-        description,
-        category_id: categoryId,
-        subcategory,
-        subcategory_id: subcategoryId,
-        brand,
-        model_number: modelNumber,
-        variants,
-        specifications,
-        price,
-        is_sample_price: isSamplePrice,
-        needs_image: needsImage,
-        is_active: isActive,
-        stock_status: stockStatus,
-        stock_quantity: stockQuantity,
-        is_featured: isFeatured,
-        images,
-      })
+      .update(updates)
       .eq("id", id)
       .select(ADMIN_PRODUCT_SELECT)
-      .single();
+      .maybeSingle();
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    const oldImages = Array.isArray(existing.images) ? existing.images : [];
-    const removedUrls = oldImages.filter((url) => !images.includes(url));
-    await cleanupUnusedStorageImages(admin.supabase, removedUrls);
+    if (!updated) {
+      return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    }
+
+    if (hasImagesUpdate && oldImages) {
+      const nextImages = updates.images || [];
+      const removedUrls = oldImages.filter((url) => !nextImages.includes(url));
+      if (removedUrls.length > 0) {
+        after(async () => {
+          await cleanupUnusedStorageImages(admin.supabase, removedUrls);
+        });
+      }
+    }
+
+    invalidateProductCache(updated.slug);
 
     return NextResponse.json({ product: updated });
   } catch {
@@ -159,7 +169,7 @@ export async function DELETE(request, { params }) {
 
     const { data: existing, error: fetchError } = await admin.supabase
       .from("products")
-      .select("id, images")
+      .select("id, slug, images")
       .eq("id", id)
       .maybeSingle();
 
@@ -176,7 +186,13 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: deleteError.message }, { status: 400 });
     }
 
-    await cleanupUnusedStorageImages(admin.supabase, existing.images);
+    if (Array.isArray(existing.images) && existing.images.length > 0) {
+      after(async () => {
+        await cleanupUnusedStorageImages(admin.supabase, existing.images);
+      });
+    }
+
+    invalidateProductCache(existing.slug);
 
     return NextResponse.json({ deleted: true, id });
   } catch {

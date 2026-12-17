@@ -1,11 +1,11 @@
 import { requireAdmin } from "@/lib/adminAuth";
-import AdminShell from "@/components/admin/AdminShell";
 import AdminProductsClient from "@/components/admin/AdminProductsClient";
+import { REFERENCE_EXTRACTED_PRODUCTS } from "@/data/referenceCatalogue";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
-  const { supabase, profile } = await requireAdmin();
+  const { supabase } = await requireAdmin();
 
   const [catRes, prodRes] = await Promise.all([
     supabase
@@ -46,12 +46,17 @@ export default async function AdminProductsPage() {
     products = legacyProd.data;
   }
 
+  const productList = products || [];
+  const existingSlugs = new Set(productList.map((p) => p.slug));
+  const missingReferenceCount = REFERENCE_EXTRACTED_PRODUCTS.filter(
+    (r) => !existingSlugs.has(r.slug)
+  ).length;
+
   return (
-    <AdminShell adminProfile={profile}>
-      <AdminProductsClient
-        initialProducts={products || []}
-        categories={categories || []}
-      />
-    </AdminShell>
+    <AdminProductsClient
+      initialProducts={productList}
+      categories={categories || []}
+      initialMissingReferenceCount={missingReferenceCount}
+    />
   );
 }

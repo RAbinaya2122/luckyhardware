@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { getSupabaseEnv } from "@/lib/supabase/config";
@@ -17,26 +18,35 @@ async function verifyAdminProfile(supabase, userId) {
   return profile;
 }
 
+const getCookieVerifiedAdminCached = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (!authError && user) {
+    const profile = await verifyAdminProfile(supabase, user.id);
+    if (profile) {
+      return { supabase, user, profile };
+    }
+  }
+
+  return null;
+});
+
 /**
  * Verifies on the server that the current request has:
  * 1) A valid Supabase Auth user session (from cookies or Bearer JWT)
  * 2) A matching row in public.admin_profiles with role = 'admin'
  */
 export async function getVerifiedAdmin(request = null) {
-  // 1. Cookie-based SSR session check
-  const supabase = await createSupabaseServerClient();
-  if (supabase) {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (!authError && user) {
-      const profile = await verifyAdminProfile(supabase, user.id);
-      if (profile) {
-        return { supabase, user, profile };
-      }
-    }
+  // 1. Cookie-based SSR session check (deduplicated per server render)
+  const cookieAdmin = await getCookieVerifiedAdminCached();
+  if (cookieAdmin) {
+    return cookieAdmin;
   }
 
   // 2. Fallback: Bearer JWT sent by authenticated admin client when cookies

@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SAMPLE_PRODUCTS } from "@/data/catalog";
 import ProductCard from "@/components/products/ProductCard";
 import Reveal from "@/components/ui/Reveal";
 
 export default function FeaturedProductsSection({
-  products = SAMPLE_PRODUCTS.filter((p) => p.is_featured).slice(0, 8),
+  products = [],
 }) {
   return (
     <section className="py-12 sm:py-20 bg-white border-y border-navy/10">

@@ -1,11 +1,10 @@
 import { requireAdmin } from "@/lib/adminAuth";
-import AdminShell from "@/components/admin/AdminShell";
 import AdminOrdersClient from "@/components/admin/AdminOrdersClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOrdersPage() {
-  const { supabase, profile } = await requireAdmin();
+  const { supabase } = await requireAdmin();
 
   const { data: orders } = await supabase
     .from("orders")
@@ -14,9 +13,5 @@ export default async function AdminOrdersPage() {
     )
     .order("created_at", { ascending: false });
 
-  return (
-    <AdminShell adminProfile={profile}>
-      <AdminOrdersClient initialOrders={orders || []} />
-    </AdminShell>
-  );
+  return <AdminOrdersClient initialOrders={orders || []} />;
 }

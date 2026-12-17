@@ -11,7 +11,6 @@ import {
   Layers,
   ArrowRight,
 } from "lucide-react";
-import { SAMPLE_CATEGORIES } from "@/data/catalog";
 import Reveal from "@/components/ui/Reveal";
 import SafeImage from "@/components/ui/SafeImage";
 
@@ -28,7 +27,7 @@ const CATEGORY_ICONS = {
 };
 
 export default function CategoriesSection({
-  categories = SAMPLE_CATEGORIES,
+  categories = [],
   shopName = "Lucky Hardwares",
 }) {
   const mainCategories = categories.filter((c) => !c.parent_id);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVerifiedAdmin } from "@/lib/adminAuth";
+import { invalidateCategoryCache } from "@/lib/cacheInvalidation";
 import { importReferenceCatalogue } from "@/lib/catalogueImport";
 
 export async function POST(request) {
@@ -10,6 +11,7 @@ export async function POST(request) {
 
   try {
     const result = await importReferenceCatalogue(admin.supabase);
+    invalidateCategoryCache();
     return NextResponse.json({ result });
   } catch (err) {
     return NextResponse.json(
