@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-17T03:17:14.368Z",
+  "database": {
+    "total_products": 300,
+    "target_count": 300,
+    "exact_300_achieved": true,
+    "total_categories": 17,
+    "products_without_images": 0,
+    "products_per_category": [
+      {
+        "name": "Power Tools",
+        "slug": "power-tools",
+        "count": 18
+      },
+      {
+        "name": "Hand Tools",
+        "slug": "hand-tools",
+        "count": 20
+      },
+      {
+        "name": "Electrical Items",
+        "slug": "electrical-items",
+        "count": 22
+      },
+      {
+        "name": "Plumbing Materials",
+        "slug": "plumbing-materials",
+        "count": 20
+      },
+      {
+        "name": "Paints",
+        "slug": "paints",
+        "count": 20
+      },
+      {
+        "name": "Pipes and Fittings",
+        "slug": "pipes-and-fittings",
+        "count": 22
+      },
+      {
+        "name": "Building Materials",
+        "slug": "building-materials",
+        "count": 16
+      },
+      {
+        "name": "Safety Equipment",
+        "slug": "safety-equipment",
+        "count": 16
+      },
+      {
+        "name": "Other Hardware Products",
+        "slug": "other-hardware-products",
+        "count": 16
+      },
+      {
+        "name": "PVC Doors & Door Fittings",
+        "slug": "pvc-doors-fittings",
+        "count": 14
+      },
+      {
+        "name": "Vectus Water Tanks and Products",
+        "slug": "vectus-water-tanks-products",
+        "count": 14
+      },
+      {
+        "name": "Hardware Fittings",
+        "slug": "hardware-fittings",
+        "count": 22
+      },
+      {
+        "name": "Motors & Pumps",
+        "slug": "motors-pumps",
+        "count": 16
+      },
+      {
+        "name": "Engines & Machinery",
+        "slug": "engines-machinery",
+        "count": 15
+      },
+      {
+        "name": "Tarpaulins & Utility Materials",
+        "slug": "tarpaulins-ropes-utility",
+        "count": 15
+      },
+      {
+        "name": "Agricultural & Watering Supplies",
+        "slug": "agricultural-watering-supplies",
+        "count": 17
+      },
+      {
+        "name": "Adhesives, Sealants & Utility Products",
+        "slug": "adhesives-sealants-household-utility",
+        "count": 17
+      }
+    ]
+  },
+  "bulk_script_run": {
+    "new_images_uploaded_this_run": 269,
+    "existing_storage_images_reused": 0,
+    "updated_existing_needs_image": 269,
+    "inserted_new_products": 0,
+    "skipped_already_complete": 0,
+    "uploaded_bytes_this_run": 40021684,
+    "uploaded_mb_this_run": 38.17,
+    "average_uploaded_kb": 145.3,
+    "largest_uploaded_kb": 276,
+    "failed_uploads": [],
+    "failed_db_writes": []
+  },
+  "supabase_storage_bucket_observed": {
+    "bucket_name": "product-images",
+    "products_folder_files": 302,
+    "branding_folder_files": 0,
+    "categories_folder_files": 0,
+    "total_bucket_files": 302,
+    "total_bucket_bytes": 41606814,
+    "total_bucket_mb": 39.68,
+    "average_file_kb": 134.5,
+    "largest_file_kb": 276,
+    "note": "Computed directly from object metadata in bucket product-images; total project quota across other buckets/WAL requires Supabase Dashboard."
+  }
+}

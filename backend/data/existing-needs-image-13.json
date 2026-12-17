@@ -1,0 +1,106 @@
+[
+  {
+    "slug": "3m-h-700-series-safety-helmet",
+    "name": "3M H-700 Series Vented Safety Helmet",
+    "brand": "3M",
+    "category_slug": "safety-equipment",
+    "subcategory": "Safety Helmets",
+    "variants": "Vented Crown | Ratchet Suspension"
+  },
+  {
+    "slug": "berger-weathercoat-long-life-exterior-paint-10l",
+    "name": "Berger WeatherCoat Long Life 7 Exterior Emulsion (10L)",
+    "brand": "Berger",
+    "category_slug": "paints",
+    "subcategory": "Exterior Emulsions",
+    "variants": "10 Litre Pail"
+  },
+  {
+    "slug": "bosch-gsb-600-impact-drill",
+    "name": "Bosch GSB 600 RE Impact Drill Machine 600W",
+    "brand": "Bosch",
+    "category_slug": "power-tools",
+    "subcategory": "Impact Drills",
+    "variants": "600W | 13mm Chuck"
+  },
+  {
+    "slug": "dr-fixit-pidiproof-lw-plus-waterproofing-5l",
+    "name": "Dr. Fixit Pidiproof LW+ Concrete Waterproofing (5L)",
+    "brand": "Dr. Fixit",
+    "category_slug": "building-materials",
+    "subcategory": "Waterproofing Chemicals",
+    "variants": "5 Litre Carboy"
+  },
+  {
+    "slug": "fevicol-marine-waterproof-wood-adhesive-5kg",
+    "name": "Fevicol Marine Waterproof Wood Adhesive (5kg Bucket)",
+    "brand": "Pidilite",
+    "category_slug": "adhesives-sealants-household-utility",
+    "subcategory": "Wood Adhesives",
+    "variants": "5 kg Bucket"
+  },
+  {
+    "slug": "jaquar-alive-brass-chrome-bib-cock",
+    "name": "Jaquar Alive Brass Chrome-Plated Bib Cock Tap",
+    "brand": "Jaquar",
+    "category_slug": "plumbing-materials",
+    "subcategory": "Taps & Bib Cocks",
+    "variants": "1/2 Inch BSP Brass Chrome"
+  },
+  {
+    "slug": "karam-safety-cut-resistant-gloves",
+    "name": "Karam Cut-Resistant Safety Gloves Level B",
+    "brand": "Karam",
+    "category_slug": "safety-equipment",
+    "subcategory": "Safety Gloves",
+    "variants": "Level B Cut Protection | Pair"
+  },
+  {
+    "slug": "m-seal-standard-epoxy-putty-100g",
+    "name": "M-Seal Standard Epoxy Putty (100g)",
+    "brand": "Pidilite",
+    "category_slug": "adhesives-sealants-household-utility",
+    "subcategory": "Epoxy Putty & Sealants",
+    "variants": "100g Dual-Part Pack"
+  },
+  {
+    "slug": "silpaulin-heavy-gsm-hdpe-tarpaulin-18x12",
+    "name": "Silpaulin Multi-Layer Heavy Waterproof Tarpaulin (18ft x 12ft)",
+    "brand": "Silpaulin",
+    "category_slug": "tarpaulins-ropes-utility",
+    "subcategory": "HDPE Tarpaulins",
+    "variants": "18 x 12 Feet | Waterproof"
+  },
+  {
+    "slug": "supreme-reinforced-garden-hose-pipe-20m",
+    "name": "Supreme Garden Hose Pipe 3-Layer 20 Metres (1/2\")",
+    "brand": "Supreme",
+    "category_slug": "agricultural-watering-supplies",
+    "subcategory": "Garden & Hose Pipes",
+    "variants": "1/2 Inch | 20m Coil"
+  },
+  {
+    "slug": "vectus-triple-layer-water-tank-500l",
+    "name": "Vectus 3-Layer Water Storage Tank (500L)",
+    "brand": "Vectus",
+    "category_slug": "vectus-water-tanks-products",
+    "subcategory": "3-Layer Water Tanks",
+    "variants": "500 Litre | Triple Layer"
+  },
+  {
+    "slug": "vectus-granito-4-layer-water-tank-1000l",
+    "name": "Vectus Granito 4-Layer Antibacterial Tank (1000L)",
+    "brand": "Vectus",
+    "category_slug": "vectus-water-tanks-products",
+    "subcategory": "4-Layer Water Tanks",
+    "variants": "1000 Litre | 4-Layer UV"
+  },
+  {
+    "slug": "watertec-deluxe-chrome-health-faucet-set",
+    "name": "Watertec Deluxe Chrome Health Faucet with 1m SS Hose",
+    "brand": "Watertec",
+    "category_slug": "plumbing-materials",
+    "subcategory": "Health Faucets & Bathroom Accessories",
+    "variants": "ABS Chrome + 1m SS Tube"
+  }
+]
