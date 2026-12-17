@@ -37,6 +37,7 @@ export default async function RootLayout({ children }) {
     <html
       lang="en"
       className={`${plusJakarta.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-offwhite text-navy">
         <SiteSettingsProvider initialSettings={settings}>
